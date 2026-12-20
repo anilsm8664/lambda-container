@@ -13,7 +13,7 @@ provider "aws" {
 }
 
 locals {
-  github_repo = "anilsm8664/lambda-container"
+  github_repo = "*/lambda-container"
 }
 
 data "aws_iam_openid_connect_provider" "github" {
