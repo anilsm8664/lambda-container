@@ -31,7 +31,10 @@ jobs:
 
       - name: Workflow 2 - Login to ECR
         id: ecr
-        uses: aws-actions/amazon-ecr-login@v2
+        run: |
+          REGISTRY=301797307166.dkr.ecr.ap-southeast-2.amazonaws.com
+          aws ecr get-login-password --region ap-southeast-2 | docker login --username AWS --password-stdin $REGISTRY
+          echo "registry=$REGISTRY" >> $GITHUB_OUTPUT
 
       - name: Workflow 2 - Build and push image
         env:
