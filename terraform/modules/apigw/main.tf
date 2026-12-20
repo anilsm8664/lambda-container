@@ -1,6 +1,6 @@
-variable "name"          { type = string }
+variable "name" { type = string }
 variable "function_name" { type = string }
-variable "invoke_arn"    { type = string }
+variable "invoke_arn" { type = string }
 
 resource "aws_apigatewayv2_api" "this" {
   name          = "${var.name}-api"

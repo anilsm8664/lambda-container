@@ -1,8 +1,8 @@
-variable "name"        { type = string }
-variable "image_uri"   { type = string }
-variable "role_arn"    { type = string }
+variable "name" { type = string }
+variable "image_uri" { type = string }
+variable "role_arn" { type = string }
 variable "memory_size" { type = number }
-variable "timeout"     { type = number }
+variable "timeout" { type = number }
 
 resource "aws_cloudwatch_log_group" "this" {
   name              = "/aws/lambda/${var.name}"
@@ -25,4 +25,4 @@ resource "aws_lambda_function" "this" {
 }
 
 output "function_name" { value = aws_lambda_function.this.function_name }
-output "invoke_arn"    { value = aws_lambda_function.this.invoke_arn }
+output "invoke_arn" { value = aws_lambda_function.this.invoke_arn }

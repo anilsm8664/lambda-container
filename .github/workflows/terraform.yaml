@@ -1,0 +1,79 @@
+@'
+name: Terraform
+
+# WHEN does this run?
+on:
+  pull_request:                                    # when someone opens a pull request
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
+  push:                                             # when code is merged into main
+    branches: [main]
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
+
+permissions:
+  id-token: write          # lets GitHub get a temporary AWS login (OIDC)
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-2
+
+jobs:
+  # STAGE 1-3: quality and security checks (no AWS login needed)
+  checks:
+    name: "1-3 Format, Validate, Security"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      # STAGE 1 - FORMAT
+      - name: Stage 1 - Format check
+        run: terraform fmt -check -recursive
+        working-directory: terraform
+
+      # STAGE 2 - VALIDATE: is the code correct?
+      - name: Stage 2 - Validate
+        run: |
+          terraform init -backend=false
+          terraform validate
+        working-directory: terraform/infra
+
+      # STAGE 3 - SECURITY: Checkov scans for risky settings
+      - name: Stage 3 - Checkov security scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          framework: terraform
+          soft_fail: true   # shows warnings but does not block. Change to false to enforce.
+
+  # STAGE 4: show the plan (pull requests only)
+  plan:
+    name: "4 Plan"
+    if: github.event_name == 'pull_request'
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      TF_WORKSPACE: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Stage 4 - Plan (changes nothing)
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -var-file=dev.tfvars
+        working-directory: terraform/infra
+
+  # STAGE 5: build the changes (merge to main only)
+  apply:
+    name: "5 Apply"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      TF_WORKSPACE: dev
