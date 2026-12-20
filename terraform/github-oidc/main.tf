@@ -1,4 +1,4 @@
-terraform {
+﻿terraform {
   required_version = ">= 1.10"
   required_providers {
     aws = {
@@ -13,7 +13,7 @@ provider "aws" {
 }
 
 locals {
-  github_repo = "*/lambda-container"
+  github_repo = "anilsm8664@337565686/lambda-container@1503458090"
 }
 
 data "aws_iam_openid_connect_provider" "github" {
