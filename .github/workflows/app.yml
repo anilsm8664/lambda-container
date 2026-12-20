@@ -1,0 +1,60 @@
+name: Build and Deploy App
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-2
+  ECR_REPO: hello-dev
+  FUNCTION_NAME: hello-dev
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Workflow 2 - Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Workflow 2 - Build and push image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.sha }}
+        run: |
+          docker build --platform linux/amd64 --provenance=false --sbom=false \
+            -t $REGISTRY/$ECR_REPO:$TAG \
+            -t $REGISTRY/$ECR_REPO:latest app
+          docker push $REGISTRY/$ECR_REPO:$TAG
+          docker push $REGISTRY/$ECR_REPO:latest
+
+      - name: Workflow 3 - Update Lambda to new image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.sha }}
+        run: |
+          aws lambda update-function-code \
+            --function-name $FUNCTION_NAME \
+            --image-uri $REGISTRY/$ECR_REPO:$TAG
+          aws lambda wait function-updated --function-name $FUNCTION_NAME
+
+      - name: Smoke test the live URL
+        run: |
+          URL=$(aws apigatewayv2 get-apis --query "Items[?Name=='hello-dev-api'].ApiEndpoint | [0]" --output text)
+          curl -sf "$URL/hello" | grep "Hello World"
