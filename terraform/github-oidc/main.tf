@@ -49,3 +49,4 @@ resource "aws_iam_role_policy_attachment" "admin" {
 output "role_arn" {
   value = aws_iam_role.github_actions.arn
 }
+
